@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CurrencyConverter.Api/CurrencyConverter.Api.csproj" />
+    <Project Path="src/CurrencyConverter.Contracts/CurrencyConverter.Contracts.csproj" />
+    <Project Path="src/CurrencyConverter.Core/CurrencyConverter.Core.csproj" />
+    <Project Path="src/CurrencyConverter.Infrastructure/CurrencyConverter.Infrastructure.csproj" />
+    <Project Path="src/CurrencyConverter.Web/CurrencyConverter.Web.csproj" />
+  </Folder>
+</Solution>

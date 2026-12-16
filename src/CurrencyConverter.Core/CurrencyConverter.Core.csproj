@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The domain: currencies, rates and the conversion rules. No package references, on purpose. -->
+
+</Project>

@@ -1,0 +1,20 @@
+<Project>
+  <!-- Settings shared by every project in the repository. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Warnings fail the build, the recommended .NET analysers are on, and .editorconfig style rules are checked at build time. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- Check every package, including transitive ones, for known vulnerabilities.
+         High and critical advisories (NU1903, NU1904) fail the build. Low and moderate ones (NU1901, NU1902)
+         stay warnings, and so does "audit source unreachable" (NU1900), so an offline build still works. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>
