@@ -45,7 +45,5 @@ public static class Iso4217
         Currencies.TryGetValue(code, out info);
 
     private static CurrencyInfo Currency(string code, string name, int minorUnits) =>
-        CurrencyCode.TryParse(code, out var parsed)
-            ? new CurrencyInfo(parsed, name, minorUnits)
-            : throw new InvalidOperationException($"'{code}' in the ISO 4217 table is not a valid currency code.");
+        new(CurrencyCode.Parse(code), name, minorUnits);
 }

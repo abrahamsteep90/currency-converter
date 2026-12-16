@@ -9,8 +9,7 @@ namespace CurrencyConverter.Core.Rates;
 /// </summary>
 public sealed class ExchangeRateTable
 {
-    private static readonly CurrencyCode Euro =
-        CurrencyCode.TryParse("EUR", out var euro) ? euro : throw new InvalidOperationException("EUR must parse.");
+    private static readonly CurrencyCode Euro = CurrencyCode.Parse("EUR");
 
     private readonly FrozenDictionary<CurrencyCode, decimal> _unitsPerEuro;
 
