@@ -112,6 +112,21 @@ public class HomeTests : BunitContext
         Assert.Empty(page.FindAll("#result-amounts"));
     }
 
+    // Field errors sit above the Convert button. Removing one as soon as the field changes would move the
+    // button while the user is clicking it, and the click would be lost. They go at the next conversion.
+    [Fact]
+    public void Field_errors_stay_until_the_next_conversion()
+    {
+        _api.NextResult = new ConvertResult.Rejected(new Dictionary<string, string[]> { ["amount"] = ["The amount must be greater than 0."] });
+        var page = RenderHome();
+        page.Find("#amount").Change("-5");
+        page.Find("form").Submit();
+
+        page.Find("#amount").Change("5");
+
+        Assert.Equal("The amount must be greater than 0.", page.Find("#amount-error").TextContent);
+    }
+
     [Fact]
     public void If_the_currencies_cannot_load_it_says_so_and_cannot_convert()
     {
