@@ -11,18 +11,13 @@ public static class MoneyRounding
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rate);
 
-        // Decimal places to keep: 6 figures after the first significant digit's position.
-        // 1.28… has its first digit at 10^0, so 5 places; 0.0000421… at 10^-5, so 10 places; 1234567.5 at 10^6, so -1.
+        // Decimal places to keep: 6 figures from the first significant digit.
+        // 1.28… has its first digit at 10^0, so 5 places; 0.0000421… at 10^-5, so 10 places.
+        // No ECB pair comes near 1,000,000 (the largest is about 24,000 IDR per GBP); such a rate
+        // would need negative places, which Math.Round rejects with an ArgumentOutOfRangeException.
         var places = RateSignificantFigures - 1 - PowerOfTenOfFirstDigit(rate);
 
-        if (places >= 0)
-        {
-            return Math.Round(rate, places, MidpointRounding.AwayFromZero);
-        }
-
-        // A rate of a million or more: round to whole tens, hundreds, ... instead.
-        var unit = Pow10(-places);
-        return Math.Round(rate / unit, 0, MidpointRounding.AwayFromZero) * unit;
+        return Math.Round(rate, places, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Rounds an amount to a currency's minor units, keeping all of them: 128.7 with 2 becomes 128.70.</summary>
@@ -51,16 +46,5 @@ public static class MoneyRounding
         }
 
         return power;
-    }
-
-    private static decimal Pow10(int power)
-    {
-        var result = 1m;
-        for (var i = 0; i < power; i++)
-        {
-            result *= 10m;
-        }
-
-        return result;
     }
 }

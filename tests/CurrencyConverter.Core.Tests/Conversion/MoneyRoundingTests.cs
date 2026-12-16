@@ -12,7 +12,6 @@ public class MoneyRoundingTests
     [InlineData("0.9298865538404314673609819602", "0.929887")] // USD -> EUR
     [InlineData("0.00004217774452216429417484845639", "0.0000421777")] // IDR -> GBP: small rates keep 6 figures
     [InlineData("19806.18", "19806.2")] // EUR -> IDR
-    [InlineData("1234567.5", "1234570")] // large rates round to the left of the point
     [InlineData("1.234565", "1.23457")] // an exact half rounds away from zero
     [InlineData("1.0754", "1.0754")] // fewer than 6 figures: unchanged, no trailing zeros
     [InlineData("1", "1")]
