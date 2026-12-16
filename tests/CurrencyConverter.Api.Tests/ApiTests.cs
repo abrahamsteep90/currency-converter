@@ -54,8 +54,7 @@ public sealed class ApiTests : IAsyncDisposable
     {
         using var response = await Get("/api/v1/convert?from=GB&to=CHF&amount=-1");
 
-        await AssertProblem(response, HttpStatusCode.BadRequest);
-        using var json = await Json(response);
+        using var json = await AssertProblem(response, HttpStatusCode.BadRequest);
         var errors = json.RootElement.GetProperty("errors");
         Assert.Equal(["amount", "from", "to"], errors.EnumerateObject().Select(field => field.Name).Order());
         Assert.Equal("'GB' is not a three-letter currency code.", errors.GetProperty("from")[0].GetString());
@@ -66,7 +65,7 @@ public sealed class ApiTests : IAsyncDisposable
     {
         using var response = await Get("/api/v1/convert?from=GBP&to=USD&amount=abc");
 
-        await AssertProblem(response, HttpStatusCode.BadRequest);
+        (await AssertProblem(response, HttpStatusCode.BadRequest)).Dispose();
     }
 
     [Fact]
@@ -74,7 +73,7 @@ public sealed class ApiTests : IAsyncDisposable
     {
         using var response = await Get("/api/v1/convert?from=GBP&to=USD&amount=100", rates: null);
 
-        await AssertProblem(response, HttpStatusCode.ServiceUnavailable);
+        (await AssertProblem(response, HttpStatusCode.ServiceUnavailable)).Dispose();
     }
 
     [Fact]
@@ -116,13 +115,15 @@ public sealed class ApiTests : IAsyncDisposable
         return client.GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
     }
 
-    private static async Task AssertProblem(HttpResponseMessage response, HttpStatusCode status)
+    // Checks a Problem Details response and returns its body, which can only be read once.
+    private static async Task<JsonDocument> AssertProblem(HttpResponseMessage response, HttpStatusCode status)
     {
         Assert.Equal(status, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
-        using var json = await Json(response);
+        var json = await Json(response);
         Assert.Equal((int)status, json.RootElement.GetProperty("status").GetInt32());
+        return json;
     }
 
     private static async Task<JsonDocument> Json(HttpResponseMessage response) =>
