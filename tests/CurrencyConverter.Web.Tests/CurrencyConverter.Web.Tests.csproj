@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- UI tests: components rendered with bUnit, and the API client with a stub HTTP handler. -->
+
+  <ItemGroup>
+    <PackageReference Include="bunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CurrencyConverter.Web\CurrencyConverter.Web.csproj" />
+  </ItemGroup>
+
+</Project>
