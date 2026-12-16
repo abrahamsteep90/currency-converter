@@ -10,8 +10,19 @@ public sealed class CurrencyApiClient(HttpClient http) : ICurrencyApiClient
     private const string RatesUnavailable = "Exchange rates are unavailable right now. Please try again later.";
     private const string ConversionFailed = "The conversion failed. Please try again.";
 
-    public async Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken) =>
-        await http.GetFromJsonAsync<CurrencyResponse[]>(new Uri("api/v1/currencies", UriKind.Relative), cancellationToken) ?? [];
+    public async Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await http.GetFromJsonAsync<CurrencyResponse[]>(new Uri("api/v1/currencies", UriKind.Relative), cancellationToken) ?? [];
+        }
+        catch (Exception exception) when (exception is not HttpRequestException && !cancellationToken.IsCancellationRequested)
+        {
+            // A timeout or a reply that is not the expected JSON: either way the list could not be loaded,
+            // which is what HttpRequestException means to the page.
+            throw new HttpRequestException("The currency list could not be loaded.", exception);
+        }
+    }
 
     public async Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, string? amount, CancellationToken cancellationToken)
     {
@@ -38,8 +49,10 @@ public sealed class CurrencyApiClient(HttpClient http) : ICurrencyApiClient
                 _ => new ConvertResult.Failed(ConversionFailed),
             };
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
+            // Network errors, timeouts, unreadable replies: the user can only try again. Only the caller's own
+            // cancellation passes through unchanged.
             return new ConvertResult.Failed(ConversionFailed);
         }
     }

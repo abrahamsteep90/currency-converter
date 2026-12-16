@@ -15,7 +15,7 @@
     <form @onsubmit="ConvertAsync" novalidate>
         <div class="field">
             <label for="from">From</label>
-            <select id="from" @bind="_from" @bind:after="ClearResult">
+            <select id="from" @bind="_from" @bind:after="InputChanged">
                 @foreach (var currency in _currencies)
                 {
                     <option value="@currency.Code">@currency.Code — @currency.Name</option>
@@ -31,7 +31,7 @@
             <label for="amount">Amount</label>
             @* Text, not type="number": the browser would silently drop or change what does not parse. The API checks it. *@
             <input id="amount" type="text" inputmode="decimal" autocomplete="off"
-                   @bind="_amount" @bind:after="ClearResult" />
+                   @bind="_amount" @bind:after="InputChanged" />
             @if (ErrorFor("amount") is { } amountError)
             {
                 <p id="amount-error" class="field-error">@amountError</p>
@@ -40,7 +40,7 @@
 
         <div class="field">
             <label for="to">To</label>
-            <select id="to" @bind="_to" @bind:after="ClearResult">
+            <select id="to" @bind="_to" @bind:after="InputChanged">
                 @foreach (var currency in _currencies)
                 {
                     <option value="@currency.Code">@currency.Code — @currency.Name</option>
@@ -82,6 +82,9 @@
     private IReadOnlyDictionary<string, string[]> _errors = new Dictionary<string, string[]>();
     private string? _failure;
 
+    // Goes up on every input change, so a reply can tell whether the inputs it answers are still on screen.
+    private int _inputsVersion;
+
     protected override async Task OnInitializedAsync()
     {
         try
@@ -102,8 +105,18 @@
         ClearResult();
         _errors = new Dictionary<string, string[]>();
         _converting = true;
+        var inputsVersion = _inputsVersion;
 
-        switch (await Api.ConvertAsync(_from, _to, _amount, CancellationToken.None))
+        var reply = await Api.ConvertAsync(_from, _to, _amount, CancellationToken.None);
+        _converting = false;
+
+        if (inputsVersion != _inputsVersion)
+        {
+            // An input changed while waiting: this reply is for values that are no longer on screen.
+            return;
+        }
+
+        switch (reply)
         {
             case ConvertResult.Converted converted:
                 _result = converted.Conversion;
@@ -115,13 +128,17 @@
                 _failure = failed.Message;
                 break;
         }
-
-        _converting = false;
     }
 
     // A shown result always matches the inputs, so any change clears it. Field errors are left until the
     // next conversion: they sit above the Convert button, and removing one while the user clicks the button
     // would move it from under the pointer and lose the click.
+    private void InputChanged()
+    {
+        _inputsVersion++;
+        ClearResult();
+    }
+
     private void ClearResult()
     {
         _result = null;
