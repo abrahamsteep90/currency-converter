@@ -99,7 +99,7 @@ The UI does no money arithmetic. The API is the single source of truth for conve
 |---|---|---|
 | Run the API and serve the UI | App Service (Linux, Free F1 plan) | Runs the published .NET app directly: no container, no registry. HTTPS built in. One app, one deployment. |
 | Describe it | Bicep | One short file, reviewed like any other code. |
-| Deploy | GitHub Actions with OIDC | GitHub exchanges a short-lived token with Azure, so no Azure password is stored in GitHub. |
+| Deploy | GitHub Actions with OIDC | GitHub exchanges a short-lived token with Azure, so no Azure password is stored in GitHub. Azure trusts only this repository's `production` environment, which allows only `main` and waits for the owner's approval. |
 
 The Free plan unloads the app after about 20 minutes without requests, so the first request after a quiet spell is slow and refetches the rates. That is acceptable for a demo; a paid plan with "Always On" removes it.
 
@@ -182,7 +182,7 @@ Tools: xUnit v3 on Microsoft.Testing.Platform, plain `Assert`, and hand-written 
 
 ## 7. Deployment, cost and limits
 
-Everything lives in one resource group in UK South.
+Everything lives in one resource group, `rg-currency-converter`. The resources are in UK West: on this subscription, UK South refused the free F1 plan with a regional capacity limit, and the Bicep file's `location` parameter made the move a one-word change.
 
 Approximate cost at list prices, for 10 days:
 
