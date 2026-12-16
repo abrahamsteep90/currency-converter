@@ -2,8 +2,8 @@
 
 Converts an amount from one currency to another, using the European Central Bank's daily reference rates.
 
-- **API:** ASP.NET Core on .NET 10, hosted on Azure Container Apps
-- **UI:** Blazor WebAssembly, hosted on Azure Static Web Apps
+- **API:** ASP.NET Core on .NET 10, hosted on Azure App Service
+- **UI:** Blazor WebAssembly, served by the API
 
 Work in progress. The design and the reasons behind it are in [docs/design.md](docs/design.md). This README will cover running, testing and deploying the app.
 

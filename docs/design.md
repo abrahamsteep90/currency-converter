@@ -54,13 +54,14 @@ Alternatives considered:
 A caching decorator implements the same `IExchangeRateProvider` interface and wraps the ECB provider:
 
 - It keeps the latest rate table in memory and refreshes it when it is more than an hour old.
-- **Single-flight refresh:** when the cache expires, only one request fetches from the ECB. Concurrent requests wait for that result instead of each calling the ECB.
-- **Stale-if-error:** if a refresh fails, it keeps serving the last good table for up to 24 hours after the last successful fetch, and logs a warning. Every response carries the rate date, so stale data is never hidden.
-- After 24 hours without a successful fetch, the API returns `503 Service Unavailable` rather than serve rates that are too old.
+- **If a refresh fails, it keeps serving the last good table** and logs a warning. Every response carries the rate date, so old rates are never hidden.
+- If there has never been a good table (the ECB was unreachable since the API started), the API returns `503 Service Unavailable`.
 - The HTTP call itself has timeouts, retries with backoff and a circuit breaker (`Microsoft.Extensions.Http.Resilience`).
 - Time comes from `TimeProvider`, so tests can move the clock forward without waiting.
 
-`IMemoryCache` and `HybridCache` were considered. Neither serves stale data when a refresh fails, and the rules above are short and easy to test on their own.
+`IMemoryCache` and `HybridCache` were considered. Neither keeps serving the last value when a refresh fails, and the rules above are short and easy to test on their own.
+
+Deliberately left out at this size: making concurrent requests share one refresh (at worst a few requests fetch the same small file at once), and a maximum age after which old rates are refused. Both are listed under next steps.
 
 ### 3.4 The API is small and uses standard error responses
 
@@ -75,19 +76,19 @@ src/
   CurrencyConverter.Core            currencies, rates, conversion and validation rules; IExchangeRateProvider. No package references.
   CurrencyConverter.Infrastructure  the ECB client and the caching decorator. Depends on Core.
   CurrencyConverter.Contracts       HTTP request and response types, shared by the API and the UI.
-  CurrencyConverter.Api             endpoints, error handling, OpenAPI, health, CORS, telemetry. Wires everything together.
+  CurrencyConverter.Api             endpoints, error handling, OpenAPI, health; serves the UI's files. Wires everything together.
   CurrencyConverter.Web             the Blazor WebAssembly UI. Depends only on Contracts.
 tests/
   one test project per project with logic, each added together with its first test
 ```
 
-Core depends on nothing. Infrastructure and the API depend on Core. The UI talks to the API only over HTTP. Interfaces exist where something can really be swapped: the rate source, the conversion service, and the UI's API client.
+Core depends on nothing. Infrastructure and the API depend on Core. The UI talks to the API only over HTTP. The API also serves the UI's files, so both share one address and the browser needs no CORS. Interfaces exist where something can really be swapped: the rate source, the conversion service, and the UI's API client.
 
 Not used, because nothing here needs them: MediatR, AutoMapper, repositories, CQRS.
 
 ### 3.6 The frontend is Blazor WebAssembly
 
-It runs entirely in the browser and is served as static files. The whole solution stays in one language. The UI and the API share the request and response types from `CurrencyConverter.Contracts`, so they cannot drift apart. Component tests use bUnit, in the same xUnit setup as everything else.
+It runs entirely in the browser. Its files are static, and the API serves them. The whole solution stays in one language. The UI and the API share the request and response types from `CurrencyConverter.Contracts`, so they cannot drift apart. Component tests use bUnit, in the same xUnit setup as everything else.
 
 The UI does no money arithmetic. The API is the single source of truth for conversions.
 
@@ -95,21 +96,20 @@ The UI does no money arithmetic. The API is the single source of truth for conve
 
 | Need | Azure resource | Why |
 |---|---|---|
-| Run the API | Container Apps (Consumption plan) | Containers without running a Kubernetes cluster; per-second billing; health probes; can scale to zero. |
-| Store the image | Container Registry (Basic) | The app pulls the image with a user-assigned managed identity, so there are no registry passwords. |
-| Serve the UI | Static Web Apps (Free) | Static files on a global network, with HTTPS. |
-| Telemetry | Application Insights | Requests, dependencies and errors, through OpenTelemetry. |
-| Describe it all | Bicep | Infrastructure as code, reviewed like any other code. |
+| Run the API and serve the UI | App Service (Linux, Free F1 plan) | Runs the published .NET app directly: no container, no registry. HTTPS built in. One app, one deployment. |
+| Describe it | Bicep | One short file, reviewed like any other code. |
 | Deploy | GitHub Actions with OIDC | GitHub exchanges a short-lived token with Azure, so no Azure password is stored in GitHub. |
+
+The Free plan unloads the app after about 20 minutes without requests, so the first request after a quiet spell is slow and refetches the rates. That is acceptable for a demo; a paid plan with "Always On" removes it.
 
 Considered and not chosen:
 
+- **Static Web Apps for the UI:** serves static files from a global network, but it is a second resource and a second deployment, and the browser would then need CORS to reach the API. Worth it when the UI and the API are released separately.
+- **Container Apps with a container registry:** a good fit, with per-second billing and scale to zero, but it adds an image, a registry and its permissions. Worth it once there is more than one service.
 - **AKS:** a whole cluster to run and patch, for one stateless API.
 - **Azure Functions:** cold starts, and the in-memory rate cache is lost whenever an instance is recycled.
-- **App Service:** a good, simpler option. Container Apps was preferred for per-second billing and the container workflow.
+- **Application Insights:** valuable, but App Service's own logs are enough for a demo. Listed under next steps.
 - **Key Vault:** there are no secrets to store. A paid rate feed's API key would go there, read with a managed identity.
-
-The container image is built by the .NET SDK (`dotnet publish -t:PublishContainer`), so there is no Dockerfile. It runs as a non-root user.
 
 ### 3.8 .NET 10
 
@@ -118,14 +118,12 @@ The container image is built by the .NET SDK (`dotnet publish -t:PublishContaine
 ## 4. Architecture
 
 ```
-Browser ──► Azure Static Web Apps (Blazor WebAssembly UI)
-   │  HTTPS /api/v1/...   (CORS allows only the UI's origin)
-   ▼
-Azure Container Apps ── ASP.NET Core API ──► ECB daily rates (XML)
-   │                    in-memory cache: fresh for 1 h, stale-if-error for 24 h
-   └──► Application Insights
+Browser ──HTTPS──► Azure App Service ── ASP.NET Core ──► ECB daily rates (XML)
+                     /           the Blazor WebAssembly files
+                     /api/v1/... the API, with an in-memory cache:
+                                 refreshed hourly, last good rates kept if the ECB is down
 
-GitHub Actions ──(OIDC)──► Container Registry · Container Apps · Static Web Apps   (infrastructure in Bicep)
+GitHub Actions ──(OIDC)──► App Service   (infrastructure in Bicep)
 ```
 
 ## 5. API contract
@@ -175,27 +173,25 @@ These use the ECB rates of 14 December 2026 (EUR→USD 1.0754, EUR→GBP 0.83538
 | Project | Kind | Covers |
 |---|---|---|
 | Core.Tests | unit | the worked examples, same-currency conversion, every validation rule, significant-figure rounding edge cases |
-| Infrastructure.Tests | unit, with fakes | parsing a saved ECB file, malformed responses and HTTP failures; the cache: fresh hits, hourly refresh, a single ECB call under concurrent requests, stale-if-error and its 24-hour limit (with `FakeTimeProvider`) |
-| Api.Tests | integration | the real API in memory (`WebApplicationFactory`), with only the rate source replaced: response shapes, 400 and 503 Problem Details, CORS |
-| Web.Tests | component | the UI with bUnit: currency lists, showing a result, showing errors, swapping currencies, clearing a result that no longer matches the inputs |
+| Infrastructure.Tests | unit, with fakes | parsing a saved ECB file, malformed responses and HTTP failures; the cache: fresh hits, hourly refresh, keeping the last good rates when a refresh fails, and failing when there have never been any (with `FakeTimeProvider`) |
+| Api.Tests | integration | the real API in memory (`WebApplicationFactory`), with only the rate source replaced: response shapes, 400 and 503 Problem Details |
+| Web.Tests | component | the UI with bUnit: currency lists, showing a result, showing errors |
 
 Tools: xUnit v3 on Microsoft.Testing.Platform, plain `Assert`, and hand-written fakes instead of a mocking library. CI fails if a test project runs zero tests.
 
 ## 7. Deployment, cost and limits
 
-Everything lives in one resource group in UK South. (Static Web Apps serves its files from a global network, so its own region matters little.)
+Everything lives in one resource group in UK South.
 
 Approximate cost at list prices, for 10 days:
 
-- Container Apps, one small replica kept running: £0.35–£2;
-- Container Registry Basic: £1.27;
-- Static Web Apps Free, and Application Insights within its free allowance: £0.
+- App Service Free (F1) plan: £0.
 
-That is about £2–4 in total. Guard rails: a £10 budget alert on the resource group, at most one API replica, a daily log cap, and deleting the resource group afterwards.
+That is £0, on free tiers that cannot run up a bill. Guard rails anyway: a £10 budget alert on the resource group, and deleting the resource group afterwards.
 
 ## 8. Way of working
 
-- Behaviour is built test-first, and the history shows it: a commit with the failing test (`[red]`), a commit that makes it pass (`[green]`), and a refactor commit when there is something worth tidying. Only green states are pushed, so every CI run on `main` builds a passing commit.
+- Behaviour is built test-first, one cycle per feature, and the history shows it: a commit with the failing tests (`[red]`), a commit that makes them pass (`[green]`), and a refactor commit when there is something worth tidying. Only green states are pushed, so every CI run on `main` builds a passing commit.
 - Set-up, configuration, CI, infrastructure and documentation are ordinary commits.
 - AI (Claude Code) is used throughout. Every AI-assisted commit has a `Co-Authored-By` trailer, and the README describes where and how AI was used.
 
@@ -211,4 +207,6 @@ That is about £2–4 in total. Guard rails: a £10 budget alert on the resource
 - Separate fetching rates from serving them. A scheduled job would store each day's table, giving an audit trail of exactly which rates every conversion used, and one consistent snapshot across instances.
 - Use a commercial rates feed with a service-level agreement, and keep the ECB as a fallback.
 - Put Front Door with a web application firewall in front, and do per-client rate limiting there.
-- Alert on errors, latency and stale rates.
+- Add Application Insights through OpenTelemetry, and alert on errors, latency and stale rates.
+- Refuse rates older than a set age, and make concurrent requests share one refresh.
+- Run on a paid plan with Always On, or on Container Apps once there is more than one service.
