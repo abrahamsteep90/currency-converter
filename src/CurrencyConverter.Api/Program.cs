@@ -26,15 +26,13 @@ builder.Services.AddSingleton<ICurrencyConversionService, CurrencyConversionServ
 
 var app = builder.Build();
 
-// Errors become Problem Details (RFC 9457): no rates is a 503, a malformed request a 400, anything else a 500.
+// Errors become Problem Details (RFC 9457): no rates is a 503, anything else a 500.
+// (Invalid input never throws: it is a 400 with a message per field, from the convert endpoint.)
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
-    StatusCodeSelector = exception => exception switch
-    {
-        ExchangeRatesUnavailableException => StatusCodes.Status503ServiceUnavailable,
-        BadHttpRequestException badRequest => badRequest.StatusCode,
-        _ => StatusCodes.Status500InternalServerError,
-    },
+    StatusCodeSelector = exception => exception is ExchangeRatesUnavailableException
+        ? StatusCodes.Status503ServiceUnavailable
+        : StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
 
