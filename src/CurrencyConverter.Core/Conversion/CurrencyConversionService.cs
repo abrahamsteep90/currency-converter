@@ -9,9 +9,18 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
     /// <summary>The largest amount accepted: one trillion.</summary>
     public const decimal MaxAmount = 1_000_000_000_000m;
 
-    public Task<IReadOnlyList<CurrencyInfo>> GetCurrenciesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CurrencyInfo>> GetCurrenciesAsync(CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var table = await rates.GetLatestAsync(cancellationToken).ConfigureAwait(false);
+
+        // Only currencies we have ISO 4217 data for, the same rule ConvertAsync applies.
+        return
+        [
+            .. table.Currencies
+                .Select(code => Iso4217.TryGet(code, out var currency) ? currency : null)
+                .OfType<CurrencyInfo>()
+                .OrderBy(currency => currency.Code.Value, StringComparer.Ordinal),
+        ];
     }
 
     public async Task<ConversionOutcome> ConvertAsync(ConversionRequest request, CancellationToken cancellationToken)
