@@ -9,6 +9,13 @@ public sealed record CurrencyCode
 
     public string Value { get; }
 
+    /// <summary>Parses a code that must be valid, such as one written in the source code.</summary>
+    /// <exception cref="FormatException">The text is not three letters A–Z.</exception>
+    public static CurrencyCode Parse(string text)
+    {
+        throw new NotImplementedException();
+    }
+
     public static bool TryParse(string? text, [NotNullWhen(true)] out CurrencyCode? code)
     {
         if (text is { Length: 3 } && text.All(char.IsAsciiLetter))

@@ -34,6 +34,29 @@ public class CurrencyCodeTests
     }
 
     [Fact]
+    public void Parse_returns_the_upper_case_code()
+    {
+        Assert.Equal("GBP", CurrencyCode.Parse("gbp").Value);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("GB")]
+    [InlineData("G1P")]
+    public void Parse_throws_FormatException_for_an_invalid_code(string text)
+    {
+        var exception = Assert.Throws<FormatException>(() => CurrencyCode.Parse(text));
+
+        Assert.Contains($"'{text}'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_throws_ArgumentNullException_for_null()
+    {
+        Assert.Throws<ArgumentNullException>(() => CurrencyCode.Parse(null!));
+    }
+
+    [Fact]
     public void Codes_with_the_same_letters_are_equal()
     {
         Assert.Equal(Parse("GBP"), Parse("gbp"));
