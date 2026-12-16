@@ -28,14 +28,14 @@ Then open http://localhost:5207. The API fetches the ECB rates on the first requ
 dotnet test
 ```
 
-181 tests, run on every push by GitHub Actions:
+186 tests, run on every push by GitHub Actions:
 
 | Project | Tests | What they cover |
 |---|---|---|
 | Core.Tests | 125 | currency codes, the ISO 4217 table, cross rates, the rounding rules, every validation rule, and the worked examples below |
 | Infrastructure.Tests | 23 | reading a saved real ECB file, broken or unreachable responses, and the cache (with a fake clock) |
 | Api.Tests | 12 | the real API in memory with only the rate source replaced: JSON shapes, 400/503 Problem Details, OpenAPI, health, serving the UI and its caching |
-| Web.Tests | 21 | the page with bUnit, and the UI's API client against a fake HTTP handler |
+| Web.Tests | 26 | the page with bUnit, and the UI's API client against a fake HTTP handler |
 
 ## The API
 
