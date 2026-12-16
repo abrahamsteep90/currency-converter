@@ -112,6 +112,19 @@ public sealed class ApiTests : IAsyncDisposable
         Assert.Contains("<div id=\"app\">", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
+    // Without a Cache-Control header a browser may keep reusing an old index.html for a long time,
+    // so after a deployment users would not see the new version until their cache expired.
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/some/page")]
+    public async Task Browsers_always_check_for_a_newer_UI_page(string path)
+    {
+        using var response = await Get(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoCache, $"{path} should be sent with Cache-Control: no-cache.");
+    }
+
     [Fact]
     public async Task An_unknown_API_route_is_a_404_not_the_UI()
     {
