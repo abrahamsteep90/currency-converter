@@ -1,7 +1,142 @@
-﻿@page "/"
+@page "/"
+@using System.Globalization
+@inject ICurrencyApiClient Api
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Currency converter</PageTitle>
 
-<h1>Hello, world!</h1>
+<main class="converter">
+    <h1>Currency converter</h1>
 
-Welcome to your new app.
+    @if (_loadFailed)
+    {
+        <p class="failure" role="alert">The currency list could not be loaded. Please refresh the page to try again.</p>
+    }
+
+    <form @onsubmit="ConvertAsync" novalidate>
+        <div class="field">
+            <label for="from">From</label>
+            <select id="from" @bind="_from" @bind:after="ClearResult">
+                @foreach (var currency in _currencies)
+                {
+                    <option value="@currency.Code">@currency.Code — @currency.Name</option>
+                }
+            </select>
+            @if (ErrorFor("from") is { } fromError)
+            {
+                <p id="from-error" class="field-error">@fromError</p>
+            }
+        </div>
+
+        <div class="field">
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" step="any" inputmode="decimal"
+                   @bind="_amount" @bind:culture="CultureInfo.InvariantCulture" @bind:after="ClearResult" />
+            @if (ErrorFor("amount") is { } amountError)
+            {
+                <p id="amount-error" class="field-error">@amountError</p>
+            }
+        </div>
+
+        <div class="field">
+            <label for="to">To</label>
+            <select id="to" @bind="_to" @bind:after="ClearResult">
+                @foreach (var currency in _currencies)
+                {
+                    <option value="@currency.Code">@currency.Code — @currency.Name</option>
+                }
+            </select>
+            @if (ErrorFor("to") is { } toError)
+            {
+                <p id="to-error" class="field-error">@toError</p>
+            }
+        </div>
+
+        <button type="submit" disabled="@(_loadFailed || _converting)">Convert</button>
+    </form>
+
+    @if (_failure is not null)
+    {
+        <p class="failure" role="alert">@_failure</p>
+    }
+
+    @* Screen readers announce a new result when it appears. *@
+    <section class="result" aria-live="polite">
+        @if (_result is { } result)
+        {
+            <p id="result-amounts" class="amounts">@Money(result.Amount, result.From) @result.From = @Money(result.ConvertedAmount, result.To) @result.To</p>
+            <p id="result-details" class="details">1 @result.From = @result.Rate.ToString(CultureInfo.InvariantCulture) @result.To · ECB reference rate for @result.RateDate.ToString("d MMM yyyy", CultureInfo.InvariantCulture) · Indicative only, not a dealing rate</p>
+        }
+    </section>
+</main>
+
+@code {
+    private IReadOnlyList<CurrencyResponse> _currencies = [];
+    private string _from = "";
+    private string _to = "";
+    private decimal? _amount;
+
+    private bool _loadFailed;
+    private bool _converting;
+    private ConversionResponse? _result;
+    private IReadOnlyDictionary<string, string[]> _errors = new Dictionary<string, string[]>();
+    private string? _failure;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _currencies = await Api.GetCurrenciesAsync(CancellationToken.None);
+        }
+        catch (HttpRequestException)
+        {
+            _loadFailed = true;
+        }
+
+        _from = Preferred("GBP", fallbackIndex: 0);
+        _to = Preferred("USD", fallbackIndex: 1);
+    }
+
+    private async Task ConvertAsync()
+    {
+        ClearResult();
+        _converting = true;
+
+        switch (await Api.ConvertAsync(_from, _to, _amount, CancellationToken.None))
+        {
+            case ConvertResult.Converted converted:
+                _result = converted.Conversion;
+                break;
+            case ConvertResult.Rejected rejected:
+                _errors = rejected.Errors;
+                break;
+            case ConvertResult.Failed failed:
+                _failure = failed.Message;
+                break;
+        }
+
+        _converting = false;
+    }
+
+    // A shown result always matches the inputs, so any change clears it.
+    private void ClearResult()
+    {
+        _result = null;
+        _errors = new Dictionary<string, string[]>();
+        _failure = null;
+    }
+
+    private string? ErrorFor(string field) =>
+        _errors.TryGetValue(field, out var messages) ? string.Join(" ", messages) : null;
+
+    // Formatting only: the API has already rounded. 20837 JPY shows as "20,837", 100 GBP as "100.00".
+    private string Money(decimal value, string code)
+    {
+        var minorUnits = _currencies.FirstOrDefault(currency => currency.Code == code)?.MinorUnits ?? 2;
+        return value.ToString("N" + minorUnits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+    }
+
+    private string Preferred(string code, int fallbackIndex) =>
+        _currencies.Any(currency => currency.Code == code) ? code
+        : _currencies.Count > fallbackIndex ? _currencies[fallbackIndex].Code
+        : "";
+}
