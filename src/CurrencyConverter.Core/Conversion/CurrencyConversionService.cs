@@ -9,6 +9,10 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
     /// <summary>The largest amount accepted: one trillion.</summary>
     public const decimal MaxAmount = 1_000_000_000_000m;
 
+    // Digits, an optional sign and a decimal point; nothing else. In particular no thousands separators:
+    // "1,5" means 1.5 in much of Europe, so it is rejected rather than read as 15.
+    private const NumberStyles AmountStyle = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+
     public async Task<IReadOnlyList<CurrencyInfo>> GetCurrenciesAsync(CancellationToken cancellationToken)
     {
         var table = await rates.GetLatestAsync(cancellationToken).ConfigureAwait(false);
@@ -33,7 +37,7 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
         var errors = new Dictionary<string, string[]>();
         var from = ValidateCurrency(request.From, "from", table, errors);
         var to = ValidateCurrency(request.To, "to", table, errors);
-        var amount = ValidateAmount(ParseAsBefore(request.Amount), from, errors);
+        var amount = ValidateAmount(request.Amount, from, errors);
 
         if (from is null || to is null || amount is null)
         {
@@ -82,29 +86,28 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
         return currency;
     }
 
-    private static decimal? ValidateAmount(decimal? amount, CurrencyInfo? from, Dictionary<string, string[]> errors)
+    private static decimal? ValidateAmount(string? text, CurrencyInfo? from, Dictionary<string, string[]> errors)
     {
-        var error = amount switch
-        {
-            null => "An amount is required.",
-            <= 0m => "The amount must be greater than 0.",
-            > MaxAmount => string.Create(CultureInfo.InvariantCulture, $"The amount must be at most {MaxAmount:N0}."),
-            { } value when from is not null && decimal.Round(value, from.MinorUnits) != value => TooManyDecimals(from),
-            _ => null,
-        };
+        var value = 0m;
+        var error = string.IsNullOrWhiteSpace(text) ? "An amount is required."
+            : !decimal.TryParse(text.Trim(), AmountStyle, CultureInfo.InvariantCulture, out value)
+                ? $"'{text}' is not a valid amount. Use digits and a decimal point, like 1234.56."
+            : value switch
+            {
+                <= 0m => "The amount must be greater than 0.",
+                > MaxAmount => string.Create(CultureInfo.InvariantCulture, $"The amount must be at most {MaxAmount:N0}."),
+                _ when from is not null && decimal.Round(value, from.MinorUnits) != value => TooManyDecimals(from),
+                _ => null,
+            };
 
         if (error is null)
         {
-            return amount;
+            return value;
         }
 
         errors["amount"] = [error];
         return null;
     }
-
-    // Red phase only: reads the text the way ASP.NET's query binding did, so the new tests show the old behaviour.
-    private static decimal? ParseAsBefore(string? text) =>
-        decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     private static string TooManyDecimals(CurrencyInfo currency) =>
         currency.MinorUnits == 0

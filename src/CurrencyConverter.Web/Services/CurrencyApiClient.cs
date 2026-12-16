@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -18,11 +17,9 @@ public sealed class CurrencyApiClient(HttpClient http) : ICurrencyApiClient
     {
         // A missing amount is left out, so the API reports it with the same message as any other input problem.
         var query = $"api/v1/convert?from={Uri.EscapeDataString(fromCurrency)}&to={Uri.EscapeDataString(toCurrency)}";
-
-        // Red phase only: sends the amount the way the decimal field did, so the new tests show the old behaviour.
-        if (decimal.TryParse(amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+        if (!string.IsNullOrEmpty(amount))
         {
-            query += "&amount=" + value.ToString(CultureInfo.InvariantCulture);
+            query += "&amount=" + Uri.EscapeDataString(amount);
         }
 
         try

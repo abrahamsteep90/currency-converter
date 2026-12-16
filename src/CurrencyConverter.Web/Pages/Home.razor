@@ -29,8 +29,9 @@
 
         <div class="field">
             <label for="amount">Amount</label>
-            <input id="amount" type="number" step="any" inputmode="decimal"
-                   @bind="_amount" @bind:culture="CultureInfo.InvariantCulture" @bind:after="ClearResult" />
+            @* Text, not type="number": the browser would silently drop or change what does not parse. The API checks it. *@
+            <input id="amount" type="text" inputmode="decimal" autocomplete="off"
+                   @bind="_amount" @bind:after="ClearResult" />
             @if (ErrorFor("amount") is { } amountError)
             {
                 <p id="amount-error" class="field-error">@amountError</p>
@@ -73,7 +74,7 @@
     private IReadOnlyList<CurrencyResponse> _currencies = [];
     private string _from = "";
     private string _to = "";
-    private decimal? _amount;
+    private string? _amount;
 
     private bool _loadFailed;
     private bool _converting;
@@ -101,8 +102,7 @@
         ClearResult();
         _converting = true;
 
-        // Red phase only: the field is still a decimal, as before.
-        switch (await Api.ConvertAsync(_from, _to, _amount?.ToString(CultureInfo.InvariantCulture), CancellationToken.None))
+        switch (await Api.ConvertAsync(_from, _to, _amount, CancellationToken.None))
         {
             case ConvertResult.Converted converted:
                 _result = converted.Conversion;

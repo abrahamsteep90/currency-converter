@@ -6,7 +6,10 @@ public static class MoneyRounding
     /// <summary>The number of significant figures a quoted rate keeps.</summary>
     public const int RateSignificantFigures = 6;
 
-    /// <summary>Rounds a rate to 6 significant figures: 1.2873183… becomes 1.28732, 0.0000421777445… becomes 0.0000421777.</summary>
+    /// <summary>
+    /// Rounds a rate to 6 significant figures, without trailing zeros:
+    /// 1.2873183… becomes 1.28732, 0.0000421777445… becomes 0.0000421777, 0.0048116950… becomes 0.0048117.
+    /// </summary>
     public static decimal QuoteRate(decimal rate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rate);
@@ -17,7 +20,7 @@ public static class MoneyRounding
         // would need negative places, which Math.Round rejects with an ArgumentOutOfRangeException.
         var places = RateSignificantFigures - 1 - PowerOfTenOfFirstDigit(rate);
 
-        return Math.Round(rate, places, MidpointRounding.AwayFromZero);
+        return WithoutTrailingZeros(Math.Round(rate, places, MidpointRounding.AwayFromZero));
     }
 
     /// <summary>Rounds an amount to a currency's minor units, keeping all of them: 128.7 with 2 becomes 128.70.</summary>
@@ -30,6 +33,10 @@ public static class MoneyRounding
         var zeroWithMinorUnits = new decimal(0, 0, 0, isNegative: false, scale: (byte)minorUnits);
         return rounded + zeroWithMinorUnits;
     }
+
+    // A decimal keeps the decimal places it was given (0.00481170 has 8). Dividing by 1 written with
+    // the most decimal places a decimal can hold makes .NET return the shortest exact form: 0.0048117.
+    private static decimal WithoutTrailingZeros(decimal value) => value / 1.0000000000000000000000000000m;
 
     // Exponent of the first significant digit: 3 for 1234.5, 0 for 1.28, -5 for 0.0000421. Value must be positive.
     private static int PowerOfTenOfFirstDigit(decimal value)
