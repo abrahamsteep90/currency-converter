@@ -6,4 +6,7 @@
     <Project Path="src/CurrencyConverter.Infrastructure/CurrencyConverter.Infrastructure.csproj" />
     <Project Path="src/CurrencyConverter.Web/CurrencyConverter.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CurrencyConverter.Core.Tests/CurrencyConverter.Core.Tests.csproj" />
+  </Folder>
 </Solution>

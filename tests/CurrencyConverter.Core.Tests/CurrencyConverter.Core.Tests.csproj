@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests for the domain. Shared test settings are in tests/Directory.Build.props. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CurrencyConverter.Core\CurrencyConverter.Core.csproj" />
+  </ItemGroup>
+
+</Project>

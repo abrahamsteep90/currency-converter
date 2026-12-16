@@ -34,3 +34,6 @@ jobs:
 
       - name: Build (warnings are errors)
         run: dotnet build --no-restore --configuration Release
+
+      - name: Run the tests
+        run: dotnet test --no-build --configuration Release
