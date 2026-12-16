@@ -11,7 +11,14 @@ public sealed record CurrencyCode
 
     public static bool TryParse(string? text, [NotNullWhen(true)] out CurrencyCode? code)
     {
-        throw new NotImplementedException();
+        if (text is { Length: 3 } && text.All(char.IsAsciiLetter))
+        {
+            code = new CurrencyCode(text.ToUpperInvariant());
+            return true;
+        }
+
+        code = null;
+        return false;
     }
 
     public override string ToString() => Value;
