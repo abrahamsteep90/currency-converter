@@ -112,6 +112,25 @@ public class HomeTests : BunitContext
         Assert.Empty(page.FindAll("#result-amounts"));
     }
 
+    // A shown result always matches the inputs. A slow reply (the free hosting plan can take 30 seconds after an
+    // idle spell) must not bring back a result for values the user has changed while waiting.
+    [Fact]
+    public async Task A_reply_for_inputs_that_changed_while_converting_is_not_shown()
+    {
+        var reply = new TaskCompletionSource<ConvertResult>();
+        _api.PendingReply = reply;
+        var page = RenderHome();
+        page.Find("#amount").Change("100");
+        var converting = page.Find("form").SubmitAsync();
+
+        page.Find("#to").Change("JPY");
+        reply.SetResult(Converted("GBP", "USD", 100.00m, 128.73m, 1.28732m));
+        await converting;
+
+        Assert.Empty(page.FindAll("#result-amounts"));
+        Assert.False(page.Find("button[type=submit]").HasAttribute("disabled"), "Convert should be usable again.");
+    }
+
     // Field errors sit above the Convert button. Removing one as soon as the field changes would move the
     // button while the user is clicking it, and the click would be lost. They go at the next conversion.
     [Fact]

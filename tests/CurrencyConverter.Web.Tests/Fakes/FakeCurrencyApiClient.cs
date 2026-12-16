@@ -16,6 +16,9 @@ internal sealed class FakeCurrencyApiClient : ICurrencyApiClient
 
     public ConvertResult NextResult { get; set; } = new ConvertResult.Failed("No result was set up.");
 
+    /// <summary>When set, a conversion waits for this reply instead of answering at once: a slow API.</summary>
+    public TaskCompletionSource<ConvertResult>? PendingReply { get; set; }
+
     public (string From, string To, string? Amount)? LastRequest { get; private set; }
 
     public Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken) =>
@@ -26,6 +29,6 @@ internal sealed class FakeCurrencyApiClient : ICurrencyApiClient
     public Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, string? amount, CancellationToken cancellationToken)
     {
         LastRequest = (fromCurrency, toCurrency, amount);
-        return Task.FromResult(NextResult);
+        return PendingReply?.Task ?? Task.FromResult(NextResult);
     }
 }

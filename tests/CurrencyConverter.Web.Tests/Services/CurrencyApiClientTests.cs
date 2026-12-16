@@ -85,6 +85,45 @@ public class CurrencyApiClientTests
         Assert.Equal("The conversion failed. Please try again.", Assert.IsType<ConvertResult.Failed>(result).Message);
     }
 
+    [Fact]
+    public async Task A_timeout_says_the_conversion_failed()
+    {
+        var result = await Convert(StubHttpMessageHandler.Throwing(Timeout()));
+
+        Assert.Equal("The conversion failed. Please try again.", Assert.IsType<ConvertResult.Failed>(result).Message);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_conversion_is_not_reported_as_a_failure()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var client = Client(StubHttpMessageHandler.Returning(HttpStatusCode.OK, Conversion));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ConvertAsync("GBP", "USD", "100", cancelled.Token));
+    }
+
+    // The page treats HttpRequestException as "the list could not be loaded"; any other failure must arrive as one.
+    [Fact]
+    public async Task A_currency_list_that_times_out_is_reported_as_not_loaded()
+    {
+        var client = Client(StubHttpMessageHandler.Throwing(Timeout()));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetCurrenciesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_currency_list_that_is_not_JSON_is_reported_as_not_loaded()
+    {
+        var client = Client(StubHttpMessageHandler.Returning(HttpStatusCode.OK, "<html>Starting up</html>", "text/html"));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetCurrenciesAsync(TestContext.Current.CancellationToken));
+    }
+
+    // What HttpClient throws when its Timeout (100 seconds by default) runs out.
+    private static TaskCanceledException Timeout() =>
+        new("The request was canceled due to the configured HttpClient.Timeout elapsing.", new TimeoutException());
+
     private static Task<ConvertResult> Convert(StubHttpMessageHandler handler) =>
         Client(handler).ConvertAsync("GBP", "USD", "100", TestContext.Current.CancellationToken);
 
