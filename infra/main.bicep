@@ -6,7 +6,9 @@
 //
 // Deploy with:
 //   az group create --name rg-currency-converter --location uksouth
-//   az deployment group create --resource-group rg-currency-converter --template-file infra/main.bicep
+//   az deployment group create --resource-group rg-currency-converter --template-file infra/main.bicep \
+//     --parameters location=ukwest
+// (UK West because, on this subscription, UK South refused the free F1 plan with a regional capacity limit.)
 
 @description('Prefix for resource names.')
 param name string = 'currency-converter'
@@ -14,8 +16,11 @@ param name string = 'currency-converter'
 @description('Azure region. Defaults to the resource group\'s region.')
 param location string = resourceGroup().location
 
-@description('The GitHub repository allowed to deploy, as owner/name.')
-param gitHubRepository string = 'abrahamsteep90/currency-converter'
+// GitHub puts both the names and the numeric IDs of the owner and repository in its token's subject
+// (owner@ownerId/repo@repoId). Names can be reused after a rename or deletion; the IDs cannot, so only
+// this exact repository is trusted. Find them with: gh api repos/<owner>/<repo> --jq '.owner.id, .id'
+@description('The GitHub repository allowed to deploy, as owner@ownerId/name@repoId.')
+param gitHubRepository string = 'abrahamsteep90@67268095/currency-converter@1497961347'
 
 // Built-in role: can manage and deploy web apps, but not change who has access.
 var websiteContributorRoleId = 'de139f84-1756-47ae-9be6-808fbbe84772'
