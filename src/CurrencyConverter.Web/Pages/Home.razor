@@ -100,6 +100,7 @@
     private async Task ConvertAsync()
     {
         ClearResult();
+        _errors = new Dictionary<string, string[]>();
         _converting = true;
 
         switch (await Api.ConvertAsync(_from, _to, _amount, CancellationToken.None))
@@ -118,11 +119,12 @@
         _converting = false;
     }
 
-    // A shown result always matches the inputs, so any change clears it.
+    // A shown result always matches the inputs, so any change clears it. Field errors are left until the
+    // next conversion: they sit above the Convert button, and removing one while the user clicks the button
+    // would move it from under the pointer and lose the click.
     private void ClearResult()
     {
         _result = null;
-        _errors = new Dictionary<string, string[]>();
         _failure = null;
     }
 
