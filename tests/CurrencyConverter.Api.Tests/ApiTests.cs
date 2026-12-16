@@ -97,6 +97,24 @@ public sealed class ApiTests : IAsyncDisposable
         Assert.True(paths.TryGetProperty("/api/v1/currencies", out _));
     }
 
+    [Fact]
+    public async Task The_UI_is_served_from_the_root()
+    {
+        using var response = await Get("/");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("<div id=\"app\">", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unknown_API_route_is_a_404_not_the_UI()
+    {
+        using var response = await Get("/api/v1/unknown");
+
+        (await AssertProblem(response, HttpStatusCode.NotFound)).Dispose();
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_factory is not null)
