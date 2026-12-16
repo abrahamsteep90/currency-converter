@@ -55,6 +55,7 @@ A caching decorator implements the same `IExchangeRateProvider` interface and wr
 
 - It keeps the latest rate table in memory and refreshes it when it is more than an hour old.
 - **If a refresh fails, it keeps serving the last good table** and logs a warning. Every response carries the rate date, so old rates are never hidden.
+- After a failed refresh it waits 5 minutes before trying again, so requests stay fast while the ECB is down.
 - If there has never been a good table (the ECB was unreachable since the API started), the API returns `503 Service Unavailable`.
 - The HTTP call itself has timeouts, retries with backoff and a circuit breaker (`Microsoft.Extensions.Http.Resilience`).
 - Time comes from `TimeProvider`, so tests can move the clock forward without waiting.
