@@ -1,0 +1,132 @@
+using System.Net;
+using System.Text.Json;
+using CurrencyConverter.Api.Tests.Fakes;
+using CurrencyConverter.Core.Currencies;
+using CurrencyConverter.Core.Rates;
+
+namespace CurrencyConverter.Api.Tests;
+
+public sealed class ApiTests : IAsyncDisposable
+{
+    // ECB reference rates for 14 December 2026: units of each currency per 1 euro.
+    private static readonly ExchangeRateTable EcbRates = new(new DateOnly(2026, 12, 14), new Dictionary<CurrencyCode, decimal>
+    {
+        [CurrencyCode.Parse("USD")] = 1.0754m,
+        [CurrencyCode.Parse("GBP")] = 0.83538m,
+        [CurrencyCode.Parse("JPY")] = 174.07m,
+    });
+
+    private ApiFactory? _factory;
+
+    [Fact]
+    public async Task Currencies_are_listed_with_name_and_minor_units()
+    {
+        using var response = await Get("/api/v1/currencies");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await Json(response);
+        var currencies = json.RootElement.EnumerateArray().ToList();
+        Assert.Equal(["EUR", "GBP", "JPY", "USD"], currencies.Select(currency => currency.GetProperty("code").GetString()));
+        Assert.Equal("Pound sterling", currencies[1].GetProperty("name").GetString());
+        Assert.Equal(2, currencies[1].GetProperty("minorUnits").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_conversion_returns_the_documented_response()
+    {
+        using var response = await Get("/api/v1/convert?from=gbp&to=USD&amount=100");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await Json(response);
+        var body = json.RootElement;
+        Assert.Equal("GBP", body.GetProperty("from").GetString());
+        Assert.Equal("USD", body.GetProperty("to").GetString());
+        // Raw JSON text, so the decimal places are checked as well as the values.
+        Assert.Equal("100.00", body.GetProperty("amount").GetRawText());
+        Assert.Equal("128.73", body.GetProperty("convertedAmount").GetRawText());
+        Assert.Equal("1.28732", body.GetProperty("rate").GetRawText());
+        Assert.Equal("2026-12-14", body.GetProperty("rateDate").GetString());
+        Assert.Equal("European Central Bank reference rates", body.GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task Invalid_input_is_a_400_with_an_error_per_field()
+    {
+        using var response = await Get("/api/v1/convert?from=GB&to=CHF&amount=-1");
+
+        await AssertProblem(response, HttpStatusCode.BadRequest);
+        using var json = await Json(response);
+        var errors = json.RootElement.GetProperty("errors");
+        Assert.Equal(["amount", "from", "to"], errors.EnumerateObject().Select(field => field.Name).Order());
+        Assert.Equal("'GB' is not a three-letter currency code.", errors.GetProperty("from")[0].GetString());
+    }
+
+    [Fact]
+    public async Task An_amount_that_is_not_a_number_is_a_400()
+    {
+        using var response = await Get("/api/v1/convert?from=GBP&to=USD&amount=abc");
+
+        await AssertProblem(response, HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task No_rates_available_is_a_503()
+    {
+        using var response = await Get("/api/v1/convert?from=GBP&to=USD&amount=100", rates: null);
+
+        await AssertProblem(response, HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task The_health_check_answers_healthy()
+    {
+        using var response = await Get("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task The_OpenAPI_description_lists_the_endpoints()
+    {
+        using var response = await Get("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await Json(response);
+        var paths = json.RootElement.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/api/v1/convert", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/currencies", out _));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+    }
+
+    private Task<HttpResponseMessage> Get(string url) => Get(url, EcbRates);
+
+    private Task<HttpResponseMessage> Get(string url, ExchangeRateTable? rates)
+    {
+        _factory = new ApiFactory(new StubExchangeRateProvider(rates));
+        var client = _factory.CreateClient();
+
+        return client.GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
+    }
+
+    private static async Task AssertProblem(HttpResponseMessage response, HttpStatusCode status)
+    {
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        using var json = await Json(response);
+        Assert.Equal((int)status, json.RootElement.GetProperty("status").GetInt32());
+    }
+
+    private static async Task<JsonDocument> Json(HttpResponseMessage response) =>
+        await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken),
+            cancellationToken: TestContext.Current.CancellationToken);
+}

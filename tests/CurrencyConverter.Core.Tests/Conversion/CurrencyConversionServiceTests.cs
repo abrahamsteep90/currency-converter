@@ -148,6 +148,25 @@ public class CurrencyConversionServiceTests
         Assert.Equal(["amount", "from", "to"], errors.Keys.Order());
     }
 
+    [Fact]
+    public async Task Lists_the_currencies_in_the_rates_sorted_by_code()
+    {
+        var currencies = await Service(EcbRates).GetCurrenciesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["EUR", "GBP", "IDR", "JPY", "USD"], currencies.Select(currency => currency.Code.Value));
+        Assert.Equal(new CurrencyInfo(Codes.Of("GBP"), "Pound sterling", 2), currencies[1]);
+    }
+
+    [Fact]
+    public async Task Leaves_out_currencies_missing_from_the_ISO_4217_table()
+    {
+        var table = new ExchangeRateTable(RateDate, new Dictionary<CurrencyCode, decimal> { [Codes.Of("XYZ")] = 2m });
+
+        var currencies = await Service(table).GetCurrenciesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["EUR"], currencies.Select(currency => currency.Code.Value));
+    }
+
     private static async Task<ConversionResult> ConvertSuccessfully(ConversionRequest request, ExchangeRateTable? table = null)
     {
         var outcome = await Convert(request, table);
@@ -162,12 +181,10 @@ public class CurrencyConversionServiceTests
         return Assert.IsType<ConversionOutcome.Invalid>(outcome).Errors;
     }
 
-    private static Task<ConversionOutcome> Convert(ConversionRequest request, ExchangeRateTable? table)
-    {
-        var service = new CurrencyConversionService(new FakeExchangeRateProvider(table ?? EcbRates));
+    private static Task<ConversionOutcome> Convert(ConversionRequest request, ExchangeRateTable? table) =>
+        Service(table ?? EcbRates).ConvertAsync(request, TestContext.Current.CancellationToken);
 
-        return service.ConvertAsync(request, TestContext.Current.CancellationToken);
-    }
+    private static CurrencyConversionService Service(ExchangeRateTable table) => new(new FakeExchangeRateProvider(table));
 
     private static decimal Dec(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
 

@@ -9,6 +9,11 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
     /// <summary>The largest amount accepted: one trillion.</summary>
     public const decimal MaxAmount = 1_000_000_000_000m;
 
+    public Task<IReadOnlyList<CurrencyInfo>> GetCurrenciesAsync(CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException();
+    }
+
     public async Task<ConversionOutcome> ConvertAsync(ConversionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
