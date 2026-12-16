@@ -34,12 +34,31 @@ public class HomeTests : BunitContext
         page.Find("#amount").Change("100");
         page.Find("form").Submit();
 
-        Assert.Equal(("GBP", "USD", 100m), _api.LastRequest);
+        Assert.Equal(("GBP", "USD", "100"), _api.LastRequest);
         Assert.Equal("100.00 GBP = 128.73 USD", page.Find("#result-amounts").TextContent);
         var details = page.Find("#result-details").TextContent;
         Assert.Contains("1 GBP = 1.28732 USD", details, StringComparison.Ordinal);
         Assert.Contains("ECB reference rate for 14 Dec 2026", details, StringComparison.Ordinal);
         Assert.Contains("Indicative only", details, StringComparison.Ordinal);
+    }
+
+    // A text field, so the browser never changes or drops what was typed; the API judges it and explains any problem.
+    [Theory]
+    [InlineData("1,5")]
+    [InlineData("1e3")]
+    public void The_amount_is_sent_exactly_as_typed(string typed)
+    {
+        _api.NextResult = new ConvertResult.Rejected(new Dictionary<string, string[]> { ["amount"] = ["Not a valid amount."] });
+        var page = RenderHome();
+        var amount = page.Find("#amount");
+        Assert.Equal("text", amount.GetAttribute("type"));
+        Assert.Equal("decimal", amount.GetAttribute("inputmode"));
+
+        amount.Change(typed);
+        page.Find("form").Submit();
+
+        Assert.Equal(("GBP", "USD", typed), _api.LastRequest);
+        Assert.Equal(typed, page.Find("#amount").GetAttribute("value"));
     }
 
     [Fact]

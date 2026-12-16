@@ -14,11 +14,13 @@ public sealed class CurrencyApiClient(HttpClient http) : ICurrencyApiClient
     public async Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken) =>
         await http.GetFromJsonAsync<CurrencyResponse[]>(new Uri("api/v1/currencies", UriKind.Relative), cancellationToken) ?? [];
 
-    public async Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, decimal? amount, CancellationToken cancellationToken)
+    public async Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, string? amount, CancellationToken cancellationToken)
     {
         // A missing amount is left out, so the API reports it with the same message as any other input problem.
         var query = $"api/v1/convert?from={Uri.EscapeDataString(fromCurrency)}&to={Uri.EscapeDataString(toCurrency)}";
-        if (amount is { } value)
+
+        // Red phase only: sends the amount the way the decimal field did, so the new tests show the old behaviour.
+        if (decimal.TryParse(amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
         {
             query += "&amount=" + value.ToString(CultureInfo.InvariantCulture);
         }

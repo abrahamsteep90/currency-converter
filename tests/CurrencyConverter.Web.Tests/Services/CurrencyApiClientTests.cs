@@ -21,24 +21,31 @@ public class CurrencyApiClientTests
         Assert.Equal("Pound sterling", Assert.Single(currencies).Name);
     }
 
-    [Fact]
-    public async Task Sends_the_amount_in_invariant_format()
+    // The API checks the amount, so the client sends exactly what was typed, safely escaped.
+    [Theory]
+    [InlineData("1234.5", "?from=GBP&to=USD&amount=1234.5")]
+    [InlineData("1,5", "?from=GBP&to=USD&amount=1%2C5")]
+    [InlineData("1e3", "?from=GBP&to=USD&amount=1e3")]
+    [InlineData("10 & to=JPY", "?from=GBP&to=USD&amount=10%20%26%20to%3DJPY")]
+    public async Task Sends_the_amount_exactly_as_typed(string amount, string expectedQuery)
     {
         var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, Conversion);
 
-        await Client(handler).ConvertAsync("GBP", "USD", 1234.5m, TestContext.Current.CancellationToken);
+        await Client(handler).ConvertAsync("GBP", "USD", amount, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new Uri("https://converter.test/api/v1/convert?from=GBP&to=USD&amount=1234.5"), handler.RequestedUris.Single());
+        Assert.Equal(expectedQuery, handler.RequestedUris.Single()!.Query);
     }
 
-    [Fact]
-    public async Task Leaves_out_a_missing_amount_so_the_API_can_report_it()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Leaves_out_a_missing_amount_so_the_API_can_report_it(string? amount)
     {
         var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, Conversion);
 
-        await Client(handler).ConvertAsync("GBP", "USD", null, TestContext.Current.CancellationToken);
+        await Client(handler).ConvertAsync("GBP", "USD", amount, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new Uri("https://converter.test/api/v1/convert?from=GBP&to=USD"), handler.RequestedUris.Single());
+        Assert.Equal("?from=GBP&to=USD", handler.RequestedUris.Single()!.Query);
     }
 
     [Fact]
@@ -79,7 +86,7 @@ public class CurrencyApiClientTests
     }
 
     private static Task<ConvertResult> Convert(StubHttpMessageHandler handler) =>
-        Client(handler).ConvertAsync("GBP", "USD", 100m, TestContext.Current.CancellationToken);
+        Client(handler).ConvertAsync("GBP", "USD", "100", TestContext.Current.CancellationToken);
 
     private static CurrencyApiClient Client(StubHttpMessageHandler handler) =>
         new(new HttpClient(handler) { BaseAddress = new Uri("https://converter.test/") });

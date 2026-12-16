@@ -33,7 +33,7 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
         var errors = new Dictionary<string, string[]>();
         var from = ValidateCurrency(request.From, "from", table, errors);
         var to = ValidateCurrency(request.To, "to", table, errors);
-        var amount = ValidateAmount(request.Amount, from, errors);
+        var amount = ValidateAmount(ParseAsBefore(request.Amount), from, errors);
 
         if (from is null || to is null || amount is null)
         {
@@ -101,6 +101,10 @@ public sealed class CurrencyConversionService(IExchangeRateProvider rates) : ICu
         errors["amount"] = [error];
         return null;
     }
+
+    // Red phase only: reads the text the way ASP.NET's query binding did, so the new tests show the old behaviour.
+    private static decimal? ParseAsBefore(string? text) =>
+        decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     private static string TooManyDecimals(CurrencyInfo currency) =>
         currency.MinorUnits == 0

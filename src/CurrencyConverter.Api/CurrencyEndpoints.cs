@@ -23,11 +23,11 @@ internal static class CurrencyEndpoints
         return TypedResults.Ok(currencies.Select(currency => new CurrencyResponse(currency.Code.Value, currency.Name, currency.MinorUnits)).ToArray());
     }
 
-    // The query string binds to from, to and amount; an amount that is not a number is rejected with a 400 before this runs.
+    // The amount is bound as text, so Core reads it with its own strict rules and reports problems like any other.
     private static async Task<Results<Ok<ConversionResponse>, ValidationProblem>> Convert(
         string? from,
         string? to,
-        decimal? amount,
+        string? amount,
         ICurrencyConversionService service,
         CancellationToken cancellationToken)
     {

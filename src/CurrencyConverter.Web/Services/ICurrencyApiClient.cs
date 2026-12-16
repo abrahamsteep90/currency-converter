@@ -8,6 +8,6 @@ public interface ICurrencyApiClient
     /// <summary>The currencies that can be converted. Throws if the API cannot be reached.</summary>
     Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken);
 
-    /// <summary>Asks the API to convert. The amount may be missing; the API reports that.</summary>
-    Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, decimal? amount, CancellationToken cancellationToken);
+    /// <summary>Asks the API to convert the amount exactly as the user typed it; the API checks it.</summary>
+    Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, string? amount, CancellationToken cancellationToken);
 }

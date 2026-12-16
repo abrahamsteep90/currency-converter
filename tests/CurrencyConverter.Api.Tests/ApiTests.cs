@@ -60,12 +60,17 @@ public sealed class ApiTests : IAsyncDisposable
         Assert.Equal("'GB' is not a three-letter currency code.", errors.GetProperty("from")[0].GetString());
     }
 
-    [Fact]
-    public async Task An_amount_that_is_not_a_number_is_a_400()
+    [Theory]
+    [InlineData("abc", "abc")]
+    [InlineData("1%2C5", "1,5")] // "1,5" must not be read as 15
+    public async Task An_amount_that_is_not_a_plain_number_is_a_400_with_a_message(string query, string amount)
     {
-        using var response = await Get("/api/v1/convert?from=GBP&to=USD&amount=abc");
+        using var response = await Get($"/api/v1/convert?from=GBP&to=USD&amount={query}");
 
-        (await AssertProblem(response, HttpStatusCode.BadRequest)).Dispose();
+        using var json = await AssertProblem(response, HttpStatusCode.BadRequest);
+        Assert.Equal(
+            $"'{amount}' is not a valid amount. Use digits and a decimal point, like 1234.56.",
+            json.RootElement.GetProperty("errors").GetProperty("amount")[0].GetString());
     }
 
     [Fact]

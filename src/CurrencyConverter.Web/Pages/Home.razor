@@ -101,7 +101,8 @@
         ClearResult();
         _converting = true;
 
-        switch (await Api.ConvertAsync(_from, _to, _amount, CancellationToken.None))
+        // Red phase only: the field is still a decimal, as before.
+        switch (await Api.ConvertAsync(_from, _to, _amount?.ToString(CultureInfo.InvariantCulture), CancellationToken.None))
         {
             case ConvertResult.Converted converted:
                 _result = converted.Conversion;

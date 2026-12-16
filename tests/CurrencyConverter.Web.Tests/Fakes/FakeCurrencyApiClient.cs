@@ -16,14 +16,14 @@ internal sealed class FakeCurrencyApiClient : ICurrencyApiClient
 
     public ConvertResult NextResult { get; set; } = new ConvertResult.Failed("No result was set up.");
 
-    public (string From, string To, decimal? Amount)? LastRequest { get; private set; }
+    public (string From, string To, string? Amount)? LastRequest { get; private set; }
 
     public Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken) =>
         Currencies is null
             ? throw new HttpRequestException("The API is unreachable.")
             : Task.FromResult(Currencies);
 
-    public Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, decimal? amount, CancellationToken cancellationToken)
+    public Task<ConvertResult> ConvertAsync(string fromCurrency, string toCurrency, string? amount, CancellationToken cancellationToken)
     {
         LastRequest = (fromCurrency, toCurrency, amount);
         return Task.FromResult(NextResult);

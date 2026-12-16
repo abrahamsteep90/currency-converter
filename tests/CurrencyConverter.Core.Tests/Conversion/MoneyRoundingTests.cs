@@ -15,6 +15,8 @@ public class MoneyRoundingTests
     [InlineData("1.234565", "1.23457")] // an exact half rounds away from zero
     [InlineData("1.0754", "1.0754")] // fewer than 6 figures: unchanged, no trailing zeros
     [InlineData("1", "1")]
+    [InlineData("0.004811695032198712051517939282", "0.0048117")] // JPY -> GBP: rounds to 0.00481170, shown without the trailing zero
+    [InlineData("1.07540", "1.0754")] // trailing zeros in the input are dropped too
     public void QuoteRate_keeps_six_significant_figures(string rate, string expected)
     {
         var quoted = MoneyRounding.QuoteRate(Dec(rate));
