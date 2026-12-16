@@ -42,4 +42,9 @@ app.MapOpenApi();
 app.MapHealthChecks("/health");
 app.MapCurrencyEndpoints();
 
+// The Blazor UI: its files, and index.html for any other path. Unknown /api paths stay 404s.
+app.MapStaticAssets();
+app.MapFallback("/api/{**path}", () => TypedResults.NotFound());
+app.MapFallbackToFile("index.html");
+
 app.Run();

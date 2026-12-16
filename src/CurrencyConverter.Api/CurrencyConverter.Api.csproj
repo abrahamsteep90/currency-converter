@@ -9,6 +9,8 @@
     <ProjectReference Include="..\CurrencyConverter.Core\CurrencyConverter.Core.csproj" />
     <ProjectReference Include="..\CurrencyConverter.Infrastructure\CurrencyConverter.Infrastructure.csproj" />
     <ProjectReference Include="..\CurrencyConverter.Contracts\CurrencyConverter.Contracts.csproj" />
+    <!-- The API serves the Blazor app's files, so the UI and the API share one address. -->
+    <ProjectReference Include="..\CurrencyConverter.Web\CurrencyConverter.Web.csproj" />
   </ItemGroup>
 
 </Project>
