@@ -13,7 +13,11 @@ public sealed record CurrencyCode
     /// <exception cref="FormatException">The text is not three letters A–Z.</exception>
     public static CurrencyCode Parse(string text)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(text);
+
+        return TryParse(text, out var code)
+            ? code
+            : throw new FormatException($"'{text}' is not a currency code: expected three letters A-Z.");
     }
 
     public static bool TryParse(string? text, [NotNullWhen(true)] out CurrencyCode? code)
