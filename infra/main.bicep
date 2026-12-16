@@ -47,6 +47,7 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
     httpsOnly: true
     siteConfig: {
       linuxFxVersion: 'DOTNETCORE|10.0'
+      appCommandLine: 'dotnet CurrencyConverter.Api.dll'
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       http20Enabled: true
